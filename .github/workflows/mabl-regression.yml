@@ -40,17 +40,20 @@ jobs:
       - name: Install mabl CLI
         run: npm install -g @mablhq/mabl-cli
 
-      - name: Verify mabl auth
+      - name: Activate mabl auth
         env:
           MABL_API_KEY: ${{ secrets.MABL_API_KEY }}
-        run: mabl applications list --api-key "$MABL_API_KEY"
+        run: |
+          # activate-key validates the key against the mabl API and persists it for
+          # later commands. --api-key exists ONLY on `deployments create`; passing it
+          # to applications/mobile-build-files fails with "Unknown arguments".
+          mabl auth activate-key "$MABL_API_KEY"
+          mabl applications list --limit 5
 
       # Optional: only when triggered manually with upload_apk = true
       - name: Upload build file
         id: upload
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_apk }}
-        env:
-          MABL_API_KEY: ${{ secrets.MABL_API_KEY }}
         run: |
           if [ ! -f "$APK_PATH" ]; then
             echo "APK not found at $APK_PATH"; exit 1
@@ -58,8 +61,7 @@ jobs:
           OUT=$(mabl mobile-build-files upload "$APK_PATH" \
                   --platform android \
                   --version "$GITHUB_SHA" \
-                  --labels ci \
-                  --api-key "$MABL_API_KEY")
+                  --labels ci)
           echo "$OUT"
           FILE_ID=$(echo "$OUT" | grep -oE '[A-Za-z0-9]{22}-a' | head -n1)
           if [ -z "$FILE_ID" ]; then

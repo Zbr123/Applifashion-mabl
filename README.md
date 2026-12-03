@@ -76,7 +76,15 @@ CI: `Actions` -> `mabl Mobile E2E` -> `Run workflow`.
 
 ## How CI triggers tests
 
-The workflow calls:
+First it authenticates:
+
+```
+mabl auth activate-key "$MABL_API_KEY"
+```
+
+That is the only non-interactive auth path. It validates the key against the mabl API and persists it for the rest of the job. **`--api-key` is accepted by `deployments create` only** - `applications list` and `mobile-build-files upload` reject it with `Unknown arguments: api-key, apiKey`, so never pass it to those two.
+
+Then the workflow calls:
 
 ```
 mabl deployments create --plan-ids bOsOfvuQ6YMFwgLasCRKVg-p --await-completion
