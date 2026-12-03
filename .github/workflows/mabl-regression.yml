@@ -51,6 +51,9 @@ jobs:
           # A secret pasted with its trailing CR/LF is rejected with a bare 401, and
           # the key file is saved with CRLF on Windows, so strip all whitespace.
           KEY=$(printf '%s' "$RAW_KEY" | tr -d '[:space:]')
+          # Length only - never print the key. The key file holds 22 chars, so a
+          # different number here means the secret value is not the key file.
+          echo "Key length after stripping whitespace: ${#KEY}"
           if [ -z "$KEY" ]; then
             echo "::error::MABL_API_KEY secret is empty or whitespace only."
             exit 1
