@@ -48,15 +48,17 @@ jobs:
           # later commands. --api-key exists ONLY on `deployments create`; passing it
           # to applications/mobile-build-files fails with "Unknown arguments".
           #
-          # A secret pasted with its trailing CR/LF is rejected with a bare 401, and
-          # the key file is saved with CRLF on Windows, so strip all whitespace.
-          KEY=$(printf '%s' "$RAW_KEY" | tr -d '[:space:]')
-          # Length only - never print the key. The key file holds 22 chars, so a
-          # different number here means the secret value is not the key file.
-          echo "Key length after stripping whitespace: ${#KEY}"
+          # Key file is 22 printable-ASCII chars, so keep ONLY 0x21-0x7E.
+          # Lossless for a correct key; removes every paste artefact mabl rejects
+          # with a bare 401: CR/LF, leading/trailing spaces, zero-width characters.
+          KEY=$(printf '%s' "$RAW_KEY" | tr -cd '\41-\176')
+          echo "Key length after sanitising: ${#KEY}"
           if [ -z "$KEY" ]; then
-            echo "::error::MABL_API_KEY secret is empty or whitespace only."
+            echo "::error::MABL_API_KEY secret is empty or holds no key characters."
             exit 1
+          fi
+          if [ "${#KEY}" -ne 22 ]; then
+            echo "::warning::Key file is 22 chars but the secret yielded ${#KEY} - it is truncated or altered."
           fi
           mabl auth activate-key "$KEY"
           echo "MABL_KEY=$KEY" >> "$GITHUB_ENV"
