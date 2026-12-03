@@ -22,6 +22,14 @@ mabl end-to-end suite for **Applifashion** (Applitools Android demo app), with G
 
 The extra ~2 minutes beyond the tests is device boot and transitions between the 9 sequential tests.
 
+Pipeline - every step green, `Upload build file` correctly skipped:
+
+![GitHub Actions run #4 - all steps green](docs/run-4-github-actions.png)
+
+mabl results for the deployment CI created - 9/9 passed, 00:04:54:
+
+![mabl Results - 9 of 9 tests passed](docs/run-4-mabl-results.png)
+
 ## Layout
 
 ```
