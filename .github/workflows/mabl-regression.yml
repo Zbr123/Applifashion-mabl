@@ -1,0 +1,104 @@
+name: mabl Mobile E2E
+
+# Single-plan pipeline for Applifashion.
+# Runs on demand and nightly. Deliberately NOT on push: a 9-test cloud run
+# on every commit burns trial minutes for little value.
+
+on:
+  schedule:
+    - cron: '0 2 * * *'   # 02:00 UTC nightly
+  workflow_dispatch:
+    inputs:
+      upload_apk:
+        description: 'Upload the APK as a new build and test that exact file'
+        type: boolean
+        default: false
+
+concurrency:
+  group: mabl-e2e
+  cancel-in-progress: false
+
+env:
+  MABL_APP_ID: tE1gdYWzqkH4LvzOV37XKA-a
+  MABL_ENV_ID: EHj6BFOcWoN2AajScoKeHA-e
+  MABL_PLAN_ID: bOsOfvuQ6YMFwgLasCRKVg-p
+  APK_PATH: Application/apks/main-app-inst.apk
+
+jobs:
+  e2e:
+    name: Applifashion regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install mabl CLI
+        run: npm install -g @mablhq/mabl-cli
+
+      - name: Verify mabl auth
+        env:
+          MABL_API_KEY: ${{ secrets.MABL_API_KEY }}
+        run: mabl applications list --api-key "$MABL_API_KEY"
+
+      # Optional: only when triggered manually with upload_apk = true
+      - name: Upload build file
+        id: upload
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_apk }}
+        env:
+          MABL_API_KEY: ${{ secrets.MABL_API_KEY }}
+        run: |
+          if [ ! -f "$APK_PATH" ]; then
+            echo "APK not found at $APK_PATH"; exit 1
+          fi
+          OUT=$(mabl mobile-build-files upload "$APK_PATH" \
+                  --platform android \
+                  --version "$GITHUB_SHA" \
+                  --labels ci \
+                  --api-key "$MABL_API_KEY")
+          echo "$OUT"
+          FILE_ID=$(echo "$OUT" | grep -oE '[A-Za-z0-9]{22}-a' | head -n1)
+          if [ -z "$FILE_ID" ]; then
+            echo "::error::Could not parse mobile build file id from CLI output."
+            exit 1
+          fi
+          echo "file_id=$FILE_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Run plan
+        env:
+          MABL_API_KEY: ${{ secrets.MABL_API_KEY }}
+        run: |
+          EXTRA=""
+          if [ -n "${{ steps.upload.outputs.file_id }}" ]; then
+            EXTRA="--android-app-file-id ${{ steps.upload.outputs.file_id }}"
+          fi
+
+          mabl deployments create \
+            --application-id "$MABL_APP_ID" \
+            --environment-id "$MABL_ENV_ID" \
+            --plan-ids "$MABL_PLAN_ID" \
+            --await-completion \
+            --revision "$GITHUB_SHA" \
+            --repository-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --repository-branch "$GITHUB_REF_NAME" \
+            --output json \
+            --api-key "$MABL_API_KEY" \
+            $EXTRA
+
+      - name: Summarise
+        if: always()
+        run: |
+          {
+            echo "### mabl Applifashion run"
+            echo ""
+            echo "- Trigger: \`${{ github.event_name }}\`"
+            echo "- Commit: \`${GITHUB_SHA:0:7}\`"
+            echo "- Plan: \`$MABL_PLAN_ID\`"
+            echo "- Build: ${{ steps.upload.outputs.file_id || 'linked build of the environment' }}"
+            echo ""
+            echo "Full results: mabl web app > Results"
+          } >> "$GITHUB_STEP_SUMMARY"

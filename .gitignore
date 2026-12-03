@@ -1,0 +1,16 @@
+# secrets - never commit
+Application/.secrets/
+*.key
+.env
+
+# screenshots and UI dumps captured during manual verification
+Application/evidence/
+
+# tooling
+node_modules/
+.vscode/
+*.log
+
+# OS
+Thumbs.db
+.DS_Store
