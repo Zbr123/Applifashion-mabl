@@ -42,12 +42,21 @@ jobs:
 
       - name: Activate mabl auth
         env:
-          MABL_API_KEY: ${{ secrets.MABL_API_KEY }}
+          RAW_KEY: ${{ secrets.MABL_API_KEY }}
         run: |
           # activate-key validates the key against the mabl API and persists it for
           # later commands. --api-key exists ONLY on `deployments create`; passing it
           # to applications/mobile-build-files fails with "Unknown arguments".
-          mabl auth activate-key "$MABL_API_KEY"
+          #
+          # A secret pasted with its trailing CR/LF is rejected with a bare 401, and
+          # the key file is saved with CRLF on Windows, so strip all whitespace.
+          KEY=$(printf '%s' "$RAW_KEY" | tr -d '[:space:]')
+          if [ -z "$KEY" ]; then
+            echo "::error::MABL_API_KEY secret is empty or whitespace only."
+            exit 1
+          fi
+          mabl auth activate-key "$KEY"
+          echo "MABL_KEY=$KEY" >> "$GITHUB_ENV"
           mabl applications list --limit 5
 
       # Optional: only when triggered manually with upload_apk = true
@@ -71,8 +80,6 @@ jobs:
           echo "file_id=$FILE_ID" >> "$GITHUB_OUTPUT"
 
       - name: Run plan
-        env:
-          MABL_API_KEY: ${{ secrets.MABL_API_KEY }}
         run: |
           EXTRA=""
           if [ -n "${{ steps.upload.outputs.file_id }}" ]; then
@@ -88,7 +95,7 @@ jobs:
             --repository-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --repository-branch "$GITHUB_REF_NAME" \
             --output json \
-            --api-key "$MABL_API_KEY" \
+            --api-key "$MABL_KEY" \
             $EXTRA
 
       - name: Summarise

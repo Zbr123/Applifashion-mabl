@@ -84,6 +84,8 @@ mabl auth activate-key "$MABL_API_KEY"
 
 That is the only non-interactive auth path. It validates the key against the mabl API and persists it for the rest of the job. **`--api-key` is accepted by `deployments create` only** - `applications list` and `mobile-build-files upload` reject it with `Unknown arguments: api-key, apiKey`, so never pass it to those two.
 
+The workflow strips whitespace from the secret before use. `mabl.key` is saved with CRLF on Windows, and a key pasted into the GitHub secret with its trailing newline is rejected by mabl with a bare `401` - which looks exactly like a revoked key. If CI still returns 401 after that, the secret value itself is wrong: re-add it from the key file.
+
 Then the workflow calls:
 
 ```
