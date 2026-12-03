@@ -86,6 +86,8 @@ That is the only non-interactive auth path. It validates the key against the mab
 
 The workflow keeps only printable ASCII from the secret before use. `mabl.key` is saved with CRLF on Windows, and a key pasted into the GitHub secret with its trailing newline is rejected by mabl with a bare `401` - which looks exactly like a revoked key. A leading space, a zero-width character or a truncated key produce the identical 401, so the log prints the sanitised key length (expected: 22).
 
+The workflow pins `@mablhq/mabl-cli@2.154.17` and asserts that `--plan-ids` exists before using it. An unpinned `npm install -g` once resolved an older build and failed with `Unknown arguments: plan-ids, planIds, repository-branch, repositoryBranch` - version skew that reads exactly like a configuration error. Bump the pin deliberately, not by accident.
+
 Then the workflow calls:
 
 ```

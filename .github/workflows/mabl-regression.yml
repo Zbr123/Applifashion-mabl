@@ -37,8 +37,21 @@ jobs:
         with:
           node-version: '20'
 
+      # Pinned on purpose. An unpinned `npm i -g` resolves whatever `latest`
+      # happens to be, and an older build rejects --plan-ids / --repository-branch
+      # with "Unknown arguments", which looks like a config bug but is version skew.
+      # 2.154.17 is the build this suite is verified against.
       - name: Install mabl CLI
-        run: npm install -g @mablhq/mabl-cli
+        run: |
+          npm install -g @mablhq/mabl-cli@2.154.17
+          echo "npm global root: $(npm root -g)"
+          echo "mabl on PATH:"
+          which -a mabl || true
+          mabl --version
+          if ! mabl deployments create --help 2>&1 | grep -q -- '--plan-ids'; then
+            echo "::error::Installed mabl CLI does not support --plan-ids - an older binary is shadowing the pinned one."
+            exit 1
+          fi
 
       - name: Activate mabl auth
         env:
